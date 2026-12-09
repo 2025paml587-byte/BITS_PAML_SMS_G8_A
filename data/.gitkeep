@@ -1,0 +1,1 @@
+# Keeps the local data/ directory tracked in Git while data/*.csv and data/*.npy remain gitignored.

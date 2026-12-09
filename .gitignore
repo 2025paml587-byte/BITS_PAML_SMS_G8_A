@@ -221,3 +221,24 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# PaySim raw & preprocessed binary datasets (exceeds GitHub 100 MB limit)
+data/*.csv
+data/*.npy
+data/*.npz
+data/*.parquet
+
+# Python bytecode, virtual environments & IDE files
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.vscode/
+.idea/
+
+# Jupyter Notebook checkpoints & OS metadata
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
