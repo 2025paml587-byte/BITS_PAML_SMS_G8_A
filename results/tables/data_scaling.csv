@@ -1,0 +1,3 @@
+track_id,algorithm,init_method,n_samples,n_features,k,n_workers,seed,iterations,init_time_s,lloyd_time_s,total_time_s,worker_compute_time_s,sync_comm_overhead_s,barrier_share_pct,time_per_iter_ms,throughput_rows_per_s,speedup,parallel_efficiency_pct,peak_rss_mb,final_inertia,data_fraction,matrix_mb
+EXP-2_DataScaling,ParallelKMeans_SharedMem,kmeans||,25000,10,5,2,42,50,0.0093,0.0529,0.0622,0.0498,0.0124,20.0,1.06,23633550.6,1.0,50.0,152.55,207059.78,0.5,0.95
+EXP-2_DataScaling,ParallelKMeans_SharedMem,kmeans||,50000,10,5,2,42,50,0.0148,0.0837,0.0985,0.0788,0.0197,20.0,1.67,29856446.6,1.0,50.0,152.56,414928.94,1.0,1.91
