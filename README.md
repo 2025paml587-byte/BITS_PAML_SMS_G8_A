@@ -77,12 +77,20 @@ pip install -r requirements.txt
 # Step 1: Preprocess PaySim into zero-copy float32 .npy cache (Member 2)
 python -m src.data_pipeline
 
-# Step 2: Run baseline comparisons & quality evaluation (Member 4)
+# Step 2: Run the sequential and Mini-Batch baselines (Member 4)
 python -m src.baselines
 
 # Step 3: Execute Strong Scaling, Data Scaling, & k-Sensitivity sweeps (Member 1 & 3)
 python -m src.evaluation
 ```
+
+For Checkpoint 1 (T-07), pass the prepared 500,000-row stratified PaySim feature matrix and its matching fraud vector. Substitute the paths below for your local files. Both baselines fit the same rows and report fit time, full-split inertia, and iterations.
+
+```bash
+python -m src.baselines --x-path data/paysim_500k_X_float32.npy --fraud-path data/paysim_500k_isFraud_uint8.npy
+```
+
+To smoke-test the runners without PaySim, run `python -m src.baselines --synthetic-rows 100000`.
 
 ---
 
