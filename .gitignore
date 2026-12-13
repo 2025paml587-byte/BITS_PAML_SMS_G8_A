@@ -227,6 +227,7 @@ data/*.csv
 data/*.npy
 data/*.npz
 data/*.parquet
+data/shards/
 
 # Python bytecode, virtual environments & IDE files
 __pycache__/
@@ -242,3 +243,4 @@ env/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
+/.vs
