@@ -1,0 +1,6 @@
+cluster,n_rows,fraud_count,fraud_rate_pct,fraud_lift_vs_global,risk_tier
+4,7759,131,1.6884,13.088,High
+0,64695,127,0.1963,1.522,High
+1,68860,0,0.0,0.0,Low
+2,9156,0,0.0,0.0,Low
+3,49530,0,0.0,0.0,Low
