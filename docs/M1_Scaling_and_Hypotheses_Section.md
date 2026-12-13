@@ -11,19 +11,23 @@ All scaling benchmarks were executed on the full preprocessed PaySim dataset (n 
 2. Distributed Lloyd's Runtime (lloyd_time_s): Map–Combine–Reduce–Broadcast iterations until convergence.
 3. Worker Compute vs. BSP Sync/IPC Overhead (worker_compute_time_s vs. sync_comm_overhead_s): Bottleneck worker compute time versus process-pool dispatch and Bulk Synchronous Parallel (BSP) barrier wait time.
 
-4.2 Strong Scaling Analysis (\(P \in \{1, 2, 4, 8\}\) at n = 6.36M, k = 5)
+4.2 Strong Scaling Analysis (P ∈ {1, 2, 4, 8} at n = 6.36M, k = 5)
 
-[Note: Final P = 1..8 table values from results/tables/strong_scaling.csv to be locked at Checkpoint 2 (T-13).]
+To evaluate horizontal scalability at fixed problem size (n = 6,362,620 transactions, d = 10, k = 5), we measured wall-clock runtime, speedup S(P) = T(1)/T(P), and parallel efficiency E(P) = S(P)/P across P ∈ {1, 2, 4, 8} worker processes over three random seeds (42, 100, 2026, results/tables/strong_scaling.csv):
 
-Workers (P)	Init Time (s)	Lloyd Time (s)	Total Wall-Clock Time (s)	Worker Compute (s)	BSP Sync / IPC Overhead (s)	Speedup S(P)	Parallel Efficiency E(P)	Peak RSS RAM (MB)
+Workers (P)	Init Time (s)	Lloyd Time (s)	Total Wall-Clock Time (s)	Speedup S(P)	Parallel Efficiency E(P)
 P = 1
-	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	1.00×	100.0%	[T-13 Lock]
+	46.68 ± 3.21 s	12.83 ± 4.46 s	59.71 ± 6.97 s	1.00×	100.0%
 P = 2
-	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]
+	26.11 ± 4.55 s	5.35 ± 1.62 s	31.64 ± 5.17 s	1.90×	95.0%
 P = 4
-	33.88 ± 2.94 s	4.99 ± 1.15 s	39.15 ± 4.08 s	33.64 ± 2.95 s	5.24 ± 1.24 s	1.75×	43.7%	295.4 MB
+	19.01 ± 1.28 s	3.19 ± 0.57 s	22.43 ± 1.76 s	2.66×	66.4%
 P = 8
-	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]	[T-13 Lock]
+	13.02 ± 1.12 s	2.80 ± 1.10 s	16.20 ± 1.28 s	3.68×	46.0%
+
+Key Empirical Observations:
+1. Near-Linear Scaling Up to Physical Cores: Moving from P = 1 to P = 2 delivers a 1.90× speedup (95.0% parallel efficiency), and P = 4 reduces total runtime from 59.71 s down to 22.43 s (2.66× speedup, 66.4% efficiency), with Lloyd refinement time dropping by 4.02× (12.83 s → 3.19 s).
+2. Sub-Linear Tail at P = 8 (Amdahl's Law & Barrier Ceiling): Scaling to P = 8 further reduces total runtime to 16.20 s (3.68× speedup, 46.0% efficiency). The efficiency drop beyond P = 4 stems from three factors: (a) logical hyperthread sharing vs. physical CPU cores, (b) driver-side serial reduction (km_reduce weighted k-means++ on the candidate pool), and (c) fixed Bulk Synchronous Parallel (BSP) barrier latency across 11 K-Means|| synchronization rounds plus Lloyd iterations.
 
 
 4.3 Data Volume Scaling (n = 1.59M → 6.36M at P = 4, k = 5)
