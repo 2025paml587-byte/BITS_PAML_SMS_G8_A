@@ -78,13 +78,28 @@ Once initialized, Lloyd's refinement executes up to `MAX_LLOYD_ITERS = 50` Bulk 
 
 ---
 
-## 2.7 EXP-1 Strong Scaling Results Table (`[POPULATE AFTER T-09]`)
+## 2.7 Checkpoint 1 (T-07) & EXP-1 Strong Scaling Results (T-09)
 
-> **Pending T-08 (`data/paysim_X_float32.npy`) & T-09 execution (`P ∈ {1, 2, 4, 8}`, 3 seeds, `n = 6,362,620, d = 10, k = 5`).**
+### T-07: 500k Stratified PaySim Parity Dry Run
+Executed `ParallelKMeans` (`k = 5`, `K-Means||` `r = 5`, `l = 10`) across `P ∈ {1, 2, 4}` and seeds `{42, 100, 2026}` on `data/shards/paysim_X_500k.npy` against single-threaded `scikit-learn` `KMeans(n_init=10)` (`inertia = 1,494,949.00`):
+- **All 9 runs (3 worker counts × 3 seeds)** converged in **3–5 Lloyd iterations** to `1,494,998.73 – 1,495,051.36` inertia.
+- **ARI vs. `scikit-learn`:** `0.99787 – 0.99990` (exceeding the `ARI > 0.99` Checkpoint 1 threshold).
+- **ARI across worker counts (`P = 2, 4` vs. `P = 1`):** `0.99697 – 0.99929`.
 
-| Workers (`P`) | Init Time (s) | Lloyd Time (s) | Total Time (s) | Worker Compute (s) | Sync/IPC Overhead (s) | Barrier Share (%) | Speedup `S(P)` | Efficiency `E(P)` % | Comm Bytes (KB) | Final Inertia |
+### T-09: Full `6,362,620`-Row Strong Scaling (`results/tables/strong_scaling.csv`)
+Executed on `data/paysim_X_float32.npy` (`6,362,620 × 10`, `float32`, `242.7 MiB`), `k = 5`, averaged across 3 seeds (`42, 100, 2026`) on an Intel Xeon Gold 6254 (4 physical cores / 8 logical processors):
+
+| Workers (`P`) | Init Time (s) | Lloyd Time (s) | Total Time (s) | Worker Compute (s) | Sync/IPC Overhead (s) | Barrier Share (%) | Speedup `S(P)` | Efficiency `E(P)` % | Mean Comm (KiB) | Mean Final Inertia |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | 1.00 | 100.0% | _TBD_ | _TBD_ |
-| 2 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| 4 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| 8 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+| 1 | 46.68 | 12.83 | 59.71 | 59.05 | 0.45 | 0.77% | 1.00× | 100.0% | 28.23 KiB | 19,042,730.28 |
+| 2 | 26.11 | 5.35 | 31.64 | 31.02 | 0.44 | 1.38% | 1.90× | 95.0% | 48.52 KiB | 19,042,631.29 |
+| 4 | 19.01 | 3.20 | 22.43 | 21.81 | 0.40 | 1.76% | 2.66× | 66.4% | 104.35 KiB | 20,553,630.76* |
+| 8 | 13.02 | 2.80 | 16.20 | 15.01 | 0.81 | 5.03% | 3.68× | 46.0% | 192.51 KiB | 19,042,709.75 |
+
+*\*Note: 11 of 12 runs converged to `~19,042,700` inertia in 3–6 iterations; 1 run (`seed=100, P=4`) settled in a secondary local basin (`23,575,518.40`).*
+
+#### Key Empirical Observations (Validating A1 Cost & BSP Models)
+1. **Near-Linear Scaling to 2 Workers & Physical-Core Saturation:** Moving `P = 1 → 2` yields `1.90×` speedup (`95.0%` parallel efficiency), reducing total runtime from `59.71s` to `31.64s`. Scaling past the 4 physical cores (`P = 4 → 8` logical hyperthreads) still cuts wall-clock time (`22.43s → 16.20s`, `3.68×` overall), while efficiency drops from `66.4%` to `46.0%` due to shared AVX/FP execution units and memory-bandwidth contention.
+2. **Low BSP Synchronization Overhead:** At `6.36M` rows, compute dominates IPC: `barrier_share_pct` stays below `1.8%` for `P ≤ 4` and rises to `5.03%` (`0.81s`) at `P = 8` as `P`-way pool dispatch and barrier contention grow.
+3. **Zero-Copy Memory Stability:** Driver peak RSS remained flat at `327.75 – 327.96 MB` across all `P ∈ {1, 2, 4, 8}`, confirming zero matrix duplication.
+4. **Tiny IPC Footprint:** Total cumulative communication (`K-Means||` + Lloyd's) ranged from `28,909 B` (`P=1`) to `197,125 B` (`P=8`) — under `0.08%` of the `254.5 MB` dataset.

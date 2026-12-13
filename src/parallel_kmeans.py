@@ -190,51 +190,66 @@ def _weighted_kmeans_pp_reduce(
     n_clusters: int,
     rng: np.random.Generator,
     max_refine_iters: int = 50,
+    n_init: int = 10,
 ) -> np.ndarray:
-    """Reduces weighted K-Means|| candidate pool C to k centroids via weighted k-means++."""
-    n_cand, d = candidates.shape
+    """Reduces weighted K-Means|| candidate pool C to k centroids via weighted k-means++.
+
+    Runs `n_init` restarts on the small candidate pool (negligible <2 ms cost on ~50 points)
+    and selects the initial centroids minimizing weighted candidate SSE.
+    """
+    n_cand, _ = candidates.shape
     w = weights.astype(np.float64)
     w_sum = float(np.sum(w))
     if w_sum <= 0.0:
         w = np.ones(n_cand, dtype=np.float64)
         w_sum = float(n_cand)
 
-    # Weighted D^2 seeding on candidate pool
-    chosen = np.empty(n_clusters, dtype=np.int64)
     probs0 = w / w_sum
-    chosen[0] = int(rng.choice(n_cand, p=probs0))
-    closest_sq = np.sum((candidates - candidates[chosen[0]]) ** 2, axis=1)
+    best_centers: Optional[np.ndarray] = None
+    best_sse = math.inf
 
-    for c_idx in range(1, n_clusters):
-        weighted_d2 = w * closest_sq
-        total_wd2 = float(np.sum(weighted_d2))
-        if total_wd2 <= 0.0:
-            next_idx = int(rng.choice(n_cand, p=probs0))
-        else:
-            next_idx = int(rng.choice(n_cand, p=weighted_d2 / total_wd2))
-        chosen[c_idx] = next_idx
-        new_sq = np.sum((candidates - candidates[next_idx]) ** 2, axis=1)
-        closest_sq = np.minimum(closest_sq, new_sq)
+    for _ in range(max(1, n_init)):
+        # Weighted D^2 seeding on candidate pool
+        chosen = np.empty(n_clusters, dtype=np.int64)
+        chosen[0] = int(rng.choice(n_cand, p=probs0))
+        closest_sq = np.sum((candidates - candidates[chosen[0]]) ** 2, axis=1)
 
-    centers = candidates[chosen].copy()
+        for c_idx in range(1, n_clusters):
+            weighted_d2 = w * closest_sq
+            total_wd2 = float(np.sum(weighted_d2))
+            if total_wd2 <= 0.0:
+                next_idx = int(rng.choice(n_cand, p=probs0))
+            else:
+                next_idx = int(rng.choice(n_cand, p=weighted_d2 / total_wd2))
+            chosen[c_idx] = next_idx
+            new_sq = np.sum((candidates - candidates[next_idx]) ** 2, axis=1)
+            closest_sq = np.minimum(closest_sq, new_sq)
 
-    # Weighted Lloyd's refinement on the small candidate pool
-    for _ in range(max_refine_iters):
-        labels, _ = _min_sq_dist_chunked(candidates, centers, chunk_size=max(1, n_cand))
-        new_centers = centers.copy()
-        for c in range(n_clusters):
-            mask = labels == c
-            if np.any(mask):
-                w_c = w[mask]
-                w_c_sum = float(np.sum(w_c))
-                if w_c_sum > 0.0:
-                    new_centers[c] = (w_c[:, None] * candidates[mask]).sum(axis=0) / w_c_sum
-        if float(np.linalg.norm(new_centers - centers)) < 1e-8:
+        centers = candidates[chosen].copy()
+
+        # Weighted Lloyd's refinement on the small candidate pool
+        for _ in range(max_refine_iters):
+            labels, min_sq = _min_sq_dist_chunked(candidates, centers, chunk_size=max(1, n_cand))
+            new_centers = centers.copy()
+            for c in range(n_clusters):
+                mask = labels == c
+                if np.any(mask):
+                    w_c = w[mask]
+                    w_c_sum = float(np.sum(w_c))
+                    if w_c_sum > 0.0:
+                        new_centers[c] = (w_c[:, None] * candidates[mask]).sum(axis=0) / w_c_sum
+            if float(np.linalg.norm(new_centers - centers)) < 1e-8:
+                centers = new_centers
+                break
             centers = new_centers
-            break
-        centers = new_centers
 
-    return centers
+        _, final_min_sq = _min_sq_dist_chunked(candidates, centers, chunk_size=max(1, n_cand))
+        weighted_sse = float(np.sum(w * final_min_sq))
+        if weighted_sse < best_sse:
+            best_sse = weighted_sse
+            best_centers = centers
+
+    return best_centers if best_centers is not None else candidates[:n_clusters].copy()
 
 
 # ------------------------------------------------------------------------------
