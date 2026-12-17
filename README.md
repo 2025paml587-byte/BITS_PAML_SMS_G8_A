@@ -92,6 +92,12 @@ python -m src.baselines --x-path data/paysim_500k_X_float32.npy --fraud-path dat
 
 To smoke-test the runners without PaySim, run `python -m src.baselines --synthetic-rows 100000`.
 
+After building the full PaySim cache, run `python -m scripts.run_m4_quality` for the four-method
+comparison, the 1/2/4/8-worker stability check, and post-hoc fraud evaluation. The default run
+uses seeds 42, 100, and 2026 and writes CSVs to `results/tables/` and figures to `results/figures/`.
+For a prepared slice, pass both `--x-path` and `--fraud-path` and use `--tables-dir` and
+`--figures-dir` to save its outputs separately.
+
 ---
 
 ## Git Branching Convention
