@@ -69,9 +69,9 @@ Section 5: Validation of Assignment 1 Hypotheses
 
 
 Hypothesis	Assignment 1 Quantitative Prediction	Empirical Assignment 2 Measurement	Verdict
-Hypothesis 1: Initialization Quality & Iteration Reduction
-	Parallel `K-Means		(\(r=5, \ell=10\)) reduces Lloyd iterations to convergence (Δinertia < 10⁻⁴) by **≥ 30%** vs. uniform random initialization while matching sequentialk-means++` inertia within ≤ 2%.
-Hypothesis 2: Mini-Batch Throughput vs. Inertia Trade-off
-	Mini-Batch K-Means (b = 20,000) reduces total wall-clock training time by ≥ 55% vs. Full-Batch Lloyd's while incurring < 5% degradation in final full-dataset inertia.	[Pending T-11 baseline_comparison.csv from Member 4]	Pending T-13 Lock
+Hypothesis 1 — Initialization quality and iteration reduction
+	K-Means|| (r = 5, oversampling factor 10) is predicted to cut Lloyd iterations by at least 30% versus random initialization and finish within 2% of sequential K-Means++ inertia. See the paired three-seed results in [Member 4's algorithm comparison](M4_Algorithm_Quality_and_Fraud_Section.md#62-full-scale-comparison).
+Hypothesis 2 — Mini-Batch throughput and inertia trade-off
+	Mini-Batch K-Means (batch size 20,000) is predicted to reduce fit time by at least 55% compared with full-batch distributed Lloyd's, with less than 5% inertia degradation. See the measured single-thread baseline and the scope of the H2 verdict in [Member 4's algorithm comparison](M4_Algorithm_Quality_and_Fraud_Section.md#62-full-scale-comparison).
 Hypothesis 3: Horizontal Scaling Efficiency & BSP Barrier Overhead
 	Scaling from P = 1 → 4 at higher workload (k=8) achieves speedup ≥ 3.0× (efficiency ≥ 75%), whereas lightweight workload (k=2) yields speedup < 2.3× due to fixed BSP barrier latency (2α per round).	Barrier Trend Confirmed, Speedup Ceiling Identified: Fixed BSP barrier share dropped sharply from 20.8% (k=2) to 8.7% (k=8), and k=2 speedup was 1.74× (< 2.3×) as predicted. However, single-node Windows spawn IPC and BLAS thread contention capped k=8 speedup at 1.48× (and expanded candidate pool size \(\ell = 2k = 16\) across r=5 rounds).	Partially Supported
