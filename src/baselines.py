@@ -1,6 +1,9 @@
-"""Single-threaded K-Means++ and Mini-Batch benchmarks for prepared PaySim data."""
+"""Sequential and parallel clustering benchmarks for prepared PaySim data."""
 from __future__ import annotations
+
 import argparse
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
 from typing import TypedDict
@@ -20,7 +23,10 @@ from config import (
     PROCESSED_FRAUD_NPY,
     PROCESSED_X_NPY,
     RANDOM_SEED,
+    WORKER_COUNTS,
 )
+from src.evaluation import evaluate_quality as evaluate_quality
+from src.parallel_kmeans import ParallelKMeans
 
 
 class BaselineResult(TypedDict):
@@ -29,6 +35,47 @@ class BaselineResult(TypedDict):
     wall_time: float
     inertia: float
     n_iters: int
+
+
+@dataclass
+class ComparisonFit:
+    method: str
+    workers: int
+    result: BaselineResult
+
+
+def fit_comparison(
+    X: np.ndarray,
+    y_fraud: np.ndarray,
+    *,
+    k: int = DEFAULT_K,
+    seed: int = RANDOM_SEED,
+    workers: Sequence[int] = tuple(WORKER_COUNTS),
+    comparison_workers: int = 4,
+) -> Iterator[ComparisonFit]:
+    """Fit the four comparison methods and K-Means|| worker-stability runs."""
+    if comparison_workers not in workers or 1 not in workers:
+        raise ValueError("The worker grid must include 1 and comparison_workers.")
+    for method, result in run_baselines(X, y_fraud, k, seed=seed).items():
+        yield ComparisonFit(method, 1, result)
+
+    parallel_workers = [comparison_workers, *(p for p in workers if p != comparison_workers)]
+    parallel_configs = [("random", comparison_workers), *(("kmeans||", p) for p in parallel_workers)]
+    for init, p in parallel_configs:
+        engine = ParallelKMeans(
+            n_clusters=k, n_workers=p, init_method=init, random_state=seed, compute_labels=True
+        )
+        fitted = engine.fit(X)
+        if fitted.labels is None:
+            raise RuntimeError("ParallelKMeans did not return the requested labels.")
+        method = "parallel_random" if init == "random" else "parallel_kmeans||"
+        yield ComparisonFit(method, p, {
+            "centroids": fitted.centroids,
+            "labels": fitted.labels,
+            "wall_time": fitted.total_time_s,
+            "inertia": fitted.inertia,
+            "n_iters": fitted.n_iter,
+        })
 
 
 def run_baselines(

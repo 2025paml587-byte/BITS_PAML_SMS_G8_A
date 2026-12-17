@@ -2,6 +2,8 @@
 src/evaluation.py — Scaling Benchmarks, Memory/Barrier Profiling & Hypothesis Validation
 Owner: Member 1 — BHALLAMUDI VENKATA SRINIVAS KIRAN (2025paml587)
 """
+from __future__ import annotations
+
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 import os
@@ -13,8 +15,12 @@ from typing import Callable, Dict, Generator, List, Optional, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from sklearn import config_context
+from sklearn.metrics import davies_bouldin_score, silhouette_score
+from threadpoolctl import threadpool_limits
 
 from config import (
+    CHUNK_ROWS,
     CONVERGENCE_TOL,
     DATA_FRACTIONS,
     DEFAULT_K,
@@ -27,6 +33,7 @@ from config import (
     PROCESSED_FRAUD_NPY,
     PROCESSED_X_NPY,
     RANDOM_SEED,
+    SILHOUETTE_SAMPLE_SIZE,
     TABLES_DIR,
     WORKER_COUNTS,
 )
@@ -37,6 +44,131 @@ except ImportError:
     psutil = None
 
 BENCHMARK_SEEDS = [RANDOM_SEED, 100, 2026]
+
+
+def squared_assignment_distances(
+    X: np.ndarray, labels: np.ndarray, centroids: np.ndarray
+) -> Generator[np.ndarray, None, None]:
+    """Yield float64 squared distances to each row's final assigned centroid."""
+    for start in range(0, len(X), CHUNK_ROWS):
+        stop = start + CHUNK_ROWS
+        offsets = X[start:stop] - centroids[labels[start:stop]]
+        yield np.einsum("ij,ij->i", offsets, offsets)
+
+
+def full_adjusted_rand_index(left: np.ndarray, right: np.ndarray, k: int) -> float:
+    """Accumulate the full partition contingency table in bounded row chunks."""
+    if left.ndim != 1 or right.shape != left.shape:
+        raise ValueError("ARI requires aligned one-dimensional cluster assignments.")
+    for labels in (left, right):
+        if labels.dtype.kind not in "iu" or (len(labels) and (labels.min() < 0 or labels.max() >= k)):
+            raise ValueError("ARI cluster IDs must be integers in the range [0, k).")
+    contingency = np.zeros(k * k, dtype=np.int64)
+    for start in range(0, len(left), CHUNK_ROWS):
+        stop = start + CHUNK_ROWS
+        bins = k * left[start:stop].astype(np.int64) + right[start:stop].astype(np.int64, copy=False)
+        contingency += np.bincount(bins, minlength=k * k)
+    contingency = contingency.reshape(k, k)
+
+    def pairs(counts: np.ndarray) -> int:
+        return sum(int(n) * (int(n) - 1) // 2 for n in counts.flat)
+
+    total = len(left) * (len(left) - 1) // 2
+    left_pairs = pairs(contingency.sum(axis=1))
+    right_pairs = pairs(contingency.sum(axis=0))
+    product = left_pairs * right_pairs
+    numerator = 2 * (total * pairs(contingency) - product)
+    denominator = total * (left_pairs + right_pairs) - 2 * product
+    return numerator / denominator if denominator else 1.0
+
+
+def _silhouette_sample(labels: np.ndarray, counts: np.ndarray, size: int, seed: int) -> np.ndarray:
+    """Allocate a proportional sample across occupied clusters with at least one each."""
+    active = np.flatnonzero(counts)
+    if size >= len(labels):
+        return np.arange(len(labels))
+    capacity = counts[active] - 1
+    quota = (size - len(active)) * capacity / capacity.sum()
+    allocation = 1 + quota.astype(np.int64)
+    remainder = size - allocation.sum()
+    largest = np.argsort(-(quota - np.floor(quota)), kind="stable")[:remainder]
+    allocation[largest] += 1
+    rng = np.random.default_rng(seed)
+    return np.concatenate([
+        rng.choice(np.flatnonzero(labels == cluster), count, replace=False)
+        for cluster, count in zip(active, allocation)
+    ])
+
+
+def evaluate_quality(
+    X: np.ndarray,
+    labels: np.ndarray,
+    y_fraud: np.ndarray,
+    *,
+    centroids: np.ndarray | None = None,
+    parallel_labels: np.ndarray | None = None,
+    sample_size: int = SILHOUETTE_SAMPLE_SIZE,
+    seed: int = RANDOM_SEED,
+) -> dict:
+    """Evaluate fixed assignments. Fraud labels are used only for post-hoc profiling."""
+    if X.ndim != 2 or not len(X) or labels.shape != (len(X),) or y_fraud.shape != labels.shape:
+        raise ValueError("X, cluster assignments, and fraud labels must describe the same rows.")
+    if labels.dtype.kind not in "iu" or labels.min() < 0:
+        raise ValueError("Cluster assignments must be nonnegative integer IDs.")
+    if y_fraud.dtype.kind not in "biu" or y_fraud.min() < 0 or y_fraud.max() > 1:
+        raise ValueError("Fraud labels must be binary.")
+    if sample_size < 1:
+        raise ValueError("sample_size must be positive.")
+    if labels.dtype == np.uint64:
+        labels = labels.astype(np.int64)
+    k = len(centroids) if centroids is not None else int(labels.max()) + 1
+    if not 0 <= labels.max() < k <= len(X):
+        raise ValueError("Cluster IDs must index the supplied centroids.")
+    counts = np.bincount(labels, minlength=k)
+    if centroids is None:
+        sums = np.stack([np.bincount(labels, weights=column, minlength=k) for column in X.T], axis=1)
+        centroids = sums / np.maximum(counts[:, None], 1)
+    centroids = np.asarray(centroids, dtype=np.float64)
+    if centroids.shape != (k, X.shape[1]):
+        raise ValueError("Centroids must have the same feature dimension as X.")
+    inertia = sum(float(distance.sum()) for distance in squared_assignment_distances(X, labels, centroids))
+
+    size = min(sample_size, len(X))
+    occupied = np.count_nonzero(counts)
+    silhouette = davies_bouldin = np.nan
+    if 1 < occupied < size:
+        indices = _silhouette_sample(labels, counts, size, seed)
+        sample, sample_labels = X[indices], labels[indices]
+        with threadpool_limits(limits=1), config_context(working_memory=64):
+            silhouette = float(silhouette_score(sample, sample_labels))
+            davies_bouldin = float(davies_bouldin_score(sample, sample_labels))
+
+    fraud_counts = np.bincount(labels[y_fraud.astype(bool, copy=False)], minlength=k)
+    global_rate = fraud_counts.sum() / len(X)
+    rates = fraud_counts / np.maximum(counts, 1)
+    lift = rates / global_rate if global_rate else np.zeros(k)
+    low, high = np.quantile(lift[counts > 0], [0.33, 0.67])
+    tiers = np.select([lift <= low, lift <= high], ["Low", "Medium"], default="High")
+    cluster_profile = [
+        {
+            "cluster": c,
+            "n_rows": int(count),
+            "fraud_count": int(fraud),
+            "fraud_rate_pct": float(rate * 100),
+            "fraud_lift_vs_global": float(cluster_lift),
+            "risk_tier": tier if count else "",
+        }
+        for c, (count, fraud, rate, cluster_lift, tier) in enumerate(zip(counts, fraud_counts, rates, lift, tiers))
+    ]
+    return {
+        "inertia": inertia,
+        "silhouette_10k": silhouette,
+        "silhouette_rows": size if 1 < occupied < size else 0,
+        "davies_bouldin": davies_bouldin,
+        "ari_vs_parallel": full_adjusted_rand_index(labels, parallel_labels, k) if parallel_labels is not None else None,
+        "fraud_lift_per_cluster": dict(enumerate(lift)),
+        "cluster_profile": cluster_profile,
+    }
 
 
 @dataclass
