@@ -244,3 +244,6 @@ env/
 .DS_Store
 Thumbs.db
 /.vs
+
+# Temporary files created by editors
+scripts/update_final_notebook.py
