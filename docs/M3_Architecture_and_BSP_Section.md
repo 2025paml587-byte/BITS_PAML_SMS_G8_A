@@ -1,4 +1,4 @@
-# Section 2 / T-17 Draft: System Architecture, Shared-Memory Design & BSP Synchronization
+# Section 3 / T-17 Draft: System Architecture, Shared-Memory Design & BSP Synchronization
 
 **Module Owner:** Member 3 — Sourav Kumar (`2025paml606`)  
 **Implementation:** `src/parallel_kmeans.py` (`ParallelKMeans`, `ParallelKMeansResult`, `fit_parallel_kmeans`)  
@@ -6,7 +6,7 @@
 
 ---
 
-## 2.1 Execution Model & Zero-Copy `SharedMemory` Design
+## 3.1 Execution Model & Zero-Copy `SharedMemory` Design
 
 To execute iterative K-Means clustering across $n = 6,362,620$ PaySim transactions ($d = 10$ features) on multi-core workstations without JVM overhead or Python inter-process pickling bottlenecks, `src/parallel_kmeans.py` implements an explicit **Driver–Worker** architecture backed by `multiprocessing.Pool` and `multiprocessing.shared_memory.SharedMemory`.
 
@@ -21,7 +21,7 @@ When $P$ OS worker processes each call NumPy BLAS routines (`xb @ centers_f64.T`
 
 ---
 
-## 2.2 Cache-Bounded Vectorized Distance Kernel
+## 3.2 Cache-Bounded Vectorized Distance Kernel
 
 Each worker computes nearest-cluster assignments in `_min_sq_dist_chunked` over blocks of `CHUNK_ROWS = 100,000` rows (`config.py`):
 
@@ -32,7 +32,7 @@ $$\|x - c\|^2 = \|x\|^2 + \|c\|^2 - 2\,x c^T$$
 
 ---
 
-## 2.3 Phase A: Parallel `K-Means||` Initialization (`r = 5`, `ℓ = 2k = 10`)
+## 3.3 Phase A: Parallel `K-Means||` Initialization (`r = 5`, `ℓ = 2k = 10`)
 
 Sequential `k-means++` requires $k$ strictly sequential full-dataset passes with global barriers. Following Bahmani et al. (2012) and Assignment 1 Section 2.2, `_init_kmeans_parallel` replaces sequential seeding with $r = 5$ parallel oversampling rounds:
 
@@ -43,7 +43,7 @@ Sequential `k-means++` requires $k$ strictly sequential full-dataset passes with
 
 ---
 
-## 2.4 Phase B: Distributed Map–Combine–Reduce–Broadcast Lloyd's Loop
+## 3.4 Phase B: Distributed Map–Combine–Reduce–Broadcast Lloyd's Loop
 
 Once initialized, Lloyd's refinement executes up to `MAX_LLOYD_ITERS = 50` Bulk Synchronous Parallel (BSP) iterations:
 
@@ -54,7 +54,7 @@ Once initialized, Lloyd's refinement executes up to `MAX_LLOYD_ITERS = 50` Bulk 
 
 ---
 
-## 2.5 BSP Synchronization, Straggler Bound & IPC Payload Accounting
+## 3.5 BSP Synchronization, Straggler Bound & IPC Payload Accounting
 
 `ParallelKMeans` explicitly instruments both **wall-clock synchronization overhead** and **exact byte-level communication volume**:
 
@@ -69,7 +69,7 @@ Once initialized, Lloyd's refinement executes up to `MAX_LLOYD_ITERS = 50` Bulk 
 
 ---
 
-## 2.6 Implementation Challenges & Limitations
+## 3.6 Implementation Challenges & Limitations
 
 1. **Windows `spawn` + Pool Startup Latency:** On small slices (e.g., `50k` rows, `~2 MiB`), Python `Pool` spawn + shared-memory copy (`~0.35s`) exceeds a single Lloyd iteration (`~0.02s`), capping small-scale speedup (`~1.23×` at $P=4$ in the 50k smoke test). At full scale (`6.36M` rows), `O(n·k·d)` compute dominates fixed pool startup, enabling near-linear scaling up to physical core count ($4$ cores on Intel Xeon Gold 6254).
 2. **Hyperthreading Contention at $P = 8$:** The test workstation has `4` physical cores (`8` logical threads). Beyond $P = 4$, workers share physical FP/AVX execution units, so `P = 8` efficiency drops relative to `P = 4`.
@@ -78,7 +78,7 @@ Once initialized, Lloyd's refinement executes up to `MAX_LLOYD_ITERS = 50` Bulk 
 
 ---
 
-## 2.7 Checkpoint 1 (T-07) & EXP-1 Strong Scaling Results (T-09)
+## 3.7 Checkpoint 1 (T-07) & EXP-1 Strong Scaling Results (T-09)
 
 ### T-07: 500k Stratified PaySim Parity Dry Run
 Executed `ParallelKMeans` (`k = 5`, `K-Means||` `r = 5`, `l = 10`) across `P ∈ {1, 2, 4}` and seeds `{42, 100, 2026}` on `data/shards/paysim_X_500k.npy` against single-threaded `scikit-learn` `KMeans(n_init=10)` (`inertia = 1,494,949.00`):
@@ -95,6 +95,7 @@ Executed on `data/paysim_X_float32.npy` (`6,362,620 × 10`, `float32`, `242.7 Mi
 | 2 | 26.11 | 5.35 | 31.64 | 31.02 | 0.44 | 1.38% | 1.90× | 95.0% | 48.52 KiB | 19,042,631.29 |
 | 4 | 19.01 | 3.20 | 22.43 | 21.81 | 0.40 | 1.76% | 2.66× | 66.4% | 104.35 KiB | 20,553,630.76* |
 | 8 | 13.02 | 2.80 | 16.20 | 15.01 | 0.81 | 5.03% | 3.68× | 46.0% | 192.51 KiB | 19,042,709.75 |
+
 
 *\*Note: 11 of 12 runs converged to `~19,042,700` inertia in 3–6 iterations; 1 run (`seed=100, P=4`) settled in a secondary local basin (`23,575,518.40`).*
 
