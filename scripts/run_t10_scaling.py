@@ -22,6 +22,8 @@ def main():
         seeds=[42, 100, 2026],
     )
     print(df_data.to_string(index=False))
+    df_data.to_csv("results/tables/data_scaling.csv", index=False)
+    print(f"Saved results/tables/data_scaling.csv ({len(df_data)} rows)")
 
     print("\n=== Running T-10 Part B: Cluster Count (k) Sensitivity (P=4, n=6.36M) ===")
     df_k = run_k_sensitivity(
@@ -31,6 +33,8 @@ def main():
         seeds=[42, 100, 2026],
     )
     print(df_k.to_string(index=False))
+    df_k.to_csv("results/tables/k_sweep.csv", index=False)
+    print(f"Saved results/tables/k_sweep.csv ({len(df_k)} rows)")
 
     print("\nSUCCESS: T-10 sweeps completed! Check results/tables/ for updated CSV logs.")
 
