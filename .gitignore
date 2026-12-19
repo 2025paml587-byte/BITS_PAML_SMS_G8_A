@@ -247,3 +247,4 @@ Thumbs.db
 
 # Temporary files created by editors
 scripts/update_final_notebook.py
+scripts/build_final_report.py
