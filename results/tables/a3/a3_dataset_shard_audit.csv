@@ -1,0 +1,8 @@
+experiment_type,P_workers,slice_pct,total_rows,min_worker_rows,max_worker_rows,skew_pct,fraud_rate_pct,load_time_s
+strong_scaling_shard,1,100.0,6362620,6362620,6362620,0.0,0.1291,0.0015
+strong_scaling_shard,2,100.0,6362620,3181310,3181310,0.0,0.1291,0.0015
+strong_scaling_shard,4,100.0,6362620,1590655,1590655,0.0,0.1291,0.0015
+strong_scaling_shard,8,100.0,6362620,795327,795328,0.000126,0.1291,0.0015
+weak_scaling_slice,1,25.0,1590655,1590655,1590655,0.0,0.1283,0.2315
+weak_scaling_slice,2,50.0,3181310,1590655,1590655,0.0,0.1299,0.46
+weak_scaling_slice,4,100.0,6362620,1590655,1590655,0.0,0.1291,0.0115
