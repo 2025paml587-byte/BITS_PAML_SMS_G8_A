@@ -127,7 +127,7 @@ python scripts/a3/04_validate_and_plot.py
    ```bash
    git checkout main
    git pull origin main
-   git checkout -b feat/a3-<role-or-topic>
+   git checkout -b feat/<member#>-a3-<role-or-topic>
    ```
 2. **Keep Assignment 2 Frozen:** Never modify or delete files inside `docs/Assignment1/`, `docs/Assignment2/`, `results/tables/a2/`, `results/figures/a2/`, `notebooks/Group8_A2.ipynb`, `src/parallel_kmeans.py`, `src/baselines.py`, or `tests/test_*.py`.
 3. **Use `config.py` Constants:** All Assignment 3 modules and notebooks must import `PROCESSED_X_NPY`, `A3_TABLES_DIR` (`results/tables/a3/`), and `A3_FIGURES_DIR` (`results/figures/a3/`) from `config.py`—never hardcode output paths.
