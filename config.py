@@ -12,13 +12,21 @@ import numpy as np
 PROJECT_ROOT = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_ROOT / "data"
 RESULTS_DIR = PROJECT_ROOT / "results"
-TABLES_DIR = RESULTS_DIR / "tables"
-FIGURES_DIR = RESULTS_DIR / "figures"
 DOCS_DIR = PROJECT_ROOT / "docs"
+
+# Assignment 2 output directories (kept unchanged so A2 scripts/notebooks run as-is)
+TABLES_DIR = RESULTS_DIR / "tables" / "a2"
+FIGURES_DIR = RESULTS_DIR / "figures" / "a2"
+
+# Assignment 3 output directories (separate workspace for A3)
+A3_TABLES_DIR = RESULTS_DIR / "tables" / "a3"
+A3_FIGURES_DIR = RESULTS_DIR / "figures" / "a3"
 
 # Ensure output directories exist on import
 TABLES_DIR.mkdir(parents=True, exist_ok=True)
 FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+A3_TABLES_DIR.mkdir(parents=True, exist_ok=True)
+A3_FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
 RAW_PAYSIM_CSV = DATA_DIR / "PS_20174392719_1491204439457_log.csv"
 PROCESSED_X_NPY = DATA_DIR / "paysim_X_float32.npy"
