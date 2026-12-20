@@ -1,7 +1,7 @@
 # BITS_PAML_SMS_G8_A
 This is Scalable ML Systems Group 8 Assignment Repo
 
-# BITS_PAML_SMS_G8_A — Scalable K-Means Clustering & Anomaly Detection on PaySim
+# BITS_PAML_SMS_G8_A — Scalable K-Means Clustering & Anomaly Detection on PaySim - Assignment 2
 
 **Course:** Scalable Machine Learning Systems (BITS WILP)  
 **Group:** Group 8  
