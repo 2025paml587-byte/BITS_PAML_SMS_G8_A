@@ -1,0 +1,4 @@
+hypothesis,verdict,evidence
+H1,Pending,Role A paired mean WCSS change -3.72%; random-init iteration counts missing; requires Role C.
+H2,Partial,"Role A sklearn mini-batch proxy: mean time reduction 98.28%, WCSS change -1.39%; distributed P=4 mini-batch evidence pending."
+H3,Refuted,k=8 mean speedup 2.042x; k=2 mean speedup 2.333x
